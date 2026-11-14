@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:spacetime/app/config/app_colors.dart';
 import 'package:spacetime/app/modules/map/controllers/map_controller_new.dart';
 import 'package:spacetime/app/modules/settings/views/settings_view.dart';
+import 'package:spacetime/app/widgets/community_unread_dot.dart';
 
 import '../../../../config/app_images.dart';
 
@@ -41,7 +42,8 @@ class Header extends StatelessWidget {
               },
               child: Padding(
                 padding: const EdgeInsets.only(bottom: 8.0),
-                child: Container(
+                child: CommunityUnreadDot(
+                  child: Container(
                   padding: const EdgeInsets.all(3.5),
                   // width: 32,
                   height: 32,
@@ -59,6 +61,7 @@ class Header extends StatelessWidget {
                   ),
 
                   child: Image.asset(AppImages.settings3, fit: BoxFit.contain),
+                  ),
                 ),
               ),
             ),

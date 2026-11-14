@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:community_package/community_package.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
@@ -42,6 +43,65 @@ import 'services/memory_geojson_service.dart';
 import 'package:spacetime/services/geocoding_isolate_service.dart';
 import 'app/modules/get_started/controllers/get_started_controller.dart';
 
+/// Backend of the community feedback screens (Settings → Community App).
+const _communityBackendUrl = 'https://api.mylife.plus';
+
+/// Stripe Payment Link for tips.
+const _communityPaymentLinkUrl = 'https://buy.stripe.com/14AfZ941P3lJbOk0WpeEo02';
+
+/// A screen title from the app's translations, in the current language.
+String Function(BuildContext) _title(String key) => (_) => key.tr;
+
+/// SpaceTime's screens for the screen picker of the feedback Problem form.
+/// English names, saved with each Problem; labels shown in the app's
+/// language.
+final _communityScreens = [
+  ScreenNode('Get Started', label: _title('community_screen_get_started')),
+  ScreenNode(
+    'Map',
+    label: _title('community_screen_map'),
+    children: [
+      ScreenNode(
+        'Memory',
+        label: _title('community_screen_memory'),
+        children: [
+          ScreenNode(
+            'Location Picker',
+            label: _title('text_memory_pick_location'),
+          ),
+        ],
+      ),
+      ScreenNode(
+        'Memories',
+        label: _title('community_screen_memories'),
+        children: [
+          ScreenNode('Memory', label: _title('community_screen_memory')),
+        ],
+      ),
+      ScreenNode('Filter', label: _title('community_screen_filter')),
+    ],
+  ),
+  ScreenNode(
+    'Settings',
+    label: _title('apptexts_settings'),
+    children: [
+      ScreenNode('Security', label: _title('apptexts_security')),
+      ScreenNode(
+        'UI',
+        label: _title('apptexts_ui'),
+        children: [
+          ScreenNode('Language', label: _title('apptexts_language')),
+          ScreenNode('Main Color', label: _title('apptexts_main_color')),
+        ],
+      ),
+      ScreenNode('Data', label: _title('apptexts_data')),
+      ScreenNode('Places', label: _title('apptexts_places')),
+      ScreenNode('Hashtag Groups', label: _title('apptexts_hashtag_groups')),
+      ScreenNode('Contact Groups', label: _title('apptexts_contact_groups')),
+    ],
+  ),
+];
+
 /// True after [main] runs until the app enters [AppLifecycleState.paused].
 /// Reset only on a new process start (not on resume from background).
 class AppProcessLaunch {
@@ -53,6 +113,17 @@ Future<void> main() async {
 
   WidgetsFlutterBinding.ensureInitialized();
   await L10nLoader.init();
+
+  // No network work here; the feedback screens load their data when opened.
+  await CommunityPackage.init(
+    CommunityConfig(
+      backendUrl: _communityBackendUrl,
+      appId: 'spacetime',
+      privacyPolicyUrl: 'https://www.mylife.plus/spacetime#h.h8xjvusz7o8h',
+      paymentLinkUrl: _communityPaymentLinkUrl,
+      screens: _communityScreens,
+    ),
+  );
 
   // Only what MyApp needs for the first frame — everything else runs after paint.
   Get.put(UiController(), permanent: true);
@@ -276,6 +347,7 @@ class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
         locale: appLocaleFromLanguageCode(uiController.selectedLanguage.value),
         fallbackLocale: const Locale('en'),
         localizationsDelegates: const [
+          CommunityLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,

@@ -6,6 +6,7 @@ import 'package:spacetime/app/config/app_images.dart';
 import 'package:spacetime/app/modules/add_memories/controllers/add_memories_controller.dart';
 import 'package:spacetime/app/modules/add_memories/views/add_memories.dart';
 import 'package:spacetime/app/modules/ui/controllers/ui_controller.dart';
+import 'package:spacetime/app/widgets/community_unread_dot.dart';
 import 'package:spacetime/app/modules/globe_test/views/globe_test_view.dart';
 import 'package:spacetime/app/modules/globe_test/controllers/globe_test_controller.dart';
 
@@ -57,7 +58,7 @@ class MapTopButtons extends StatelessWidget {
                     },
                     child: Padding(
                       padding: const EdgeInsets.only(bottom: 8.0),
-                      child: Container(
+                      child: CommunityUnreadDot(
                         child: Container(
                           padding: const EdgeInsets.all(3.5),
                           // width: 32,
