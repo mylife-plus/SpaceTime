@@ -58,13 +58,56 @@ class _TagMentionBottomSheetState extends State<TagMentionBottomSheet> {
 
   bool _dismissingFromEmptyDelete = false;
 
+  /// iOS soft keyboard does not emit KeyEvents when deleting in an already-empty
+  /// field. Keep a zero-width space so the next backspace produces a text change
+  /// we can observe and use to dismiss (Android KeyEvent path still works too).
+  static const String _emptySentinel = '\u200B';
+
+  String _visibleSearch(String raw) => raw.replaceAll(_emptySentinel, '');
+
   bool get _searchIsEmpty =>
-      searchController.text.isEmpty && widget.searchNotifier.value.isEmpty;
+      _visibleSearch(searchController.text).isEmpty &&
+      _visibleSearch(widget.searchNotifier.value).isEmpty;
 
   void _dismissFromEmptyDelete() {
     if (_dismissingFromEmptyDelete) return;
     _dismissingFromEmptyDelete = true;
     widget.onEditingComplete?.call();
+  }
+
+  void _plantEmptySentinel() {
+    if (_dismissingFromEmptyDelete) return;
+    _isUpdatingFromNotifier = true;
+    searchController.value = const TextEditingValue(
+      text: _emptySentinel,
+      selection: TextSelection.collapsed(offset: 1),
+    );
+    _isUpdatingFromNotifier = false;
+  }
+
+  void _onSearchFieldChanged(String value) {
+    if (_isUpdatingFromNotifier) return;
+
+    final visible = _visibleSearch(value);
+
+    // Sentinel was the only char and user deleted it (iOS empty backspace).
+    if (visible.isEmpty && !value.contains(_emptySentinel)) {
+      _dismissFromEmptyDelete();
+      return;
+    }
+
+    widget.searchNotifier.value = visible;
+    controller.filterItems(visible);
+
+    if (visible.isEmpty) {
+      // Re-plant so the next iOS backspace is observable again.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || _dismissingFromEmptyDelete) return;
+        if (_visibleSearch(searchController.text).isEmpty) {
+          _plantEmptySentinel();
+        }
+      });
+    }
   }
 
   /// Soft/hardware delete with empty search → remove `@`/`#` and dismiss popup.
@@ -129,8 +172,16 @@ class _TagMentionBottomSheetState extends State<TagMentionBottomSheet> {
       isEditingExisting: widget.isEditingExisting,
     ));
 
-    // Set initial search text
-    searchController.text = widget.initialKeyword ?? '';
+    // Set initial search text (sentinel when empty so iOS can delete-to-dismiss).
+    final initial = widget.initialKeyword;
+    if (initial.isEmpty) {
+      searchController.value = const TextEditingValue(
+        text: _emptySentinel,
+        selection: TextSelection.collapsed(offset: 1),
+      );
+    } else {
+      searchController.text = initial;
+    }
 
     // Load saved items - this will automatically filter by initialKeyword if provided
     controller.loadSavedItems();
@@ -156,13 +207,20 @@ class _TagMentionBottomSheetState extends State<TagMentionBottomSheet> {
   }
 
   void _onSearchChanged() {
-    final searchText = widget.searchNotifier.value;
+    final searchText = _visibleSearch(widget.searchNotifier.value);
     controller.filterItems(searchText);
 
     // Update search controller if needed
-    if (searchController.text != searchText) {
+    if (_visibleSearch(searchController.text) != searchText) {
       _isUpdatingFromNotifier = true;
-      searchController.text = searchText;
+      if (searchText.isEmpty) {
+        searchController.value = const TextEditingValue(
+          text: _emptySentinel,
+          selection: TextSelection.collapsed(offset: 1),
+        );
+      } else {
+        searchController.text = searchText;
+      }
       _isUpdatingFromNotifier = false;
     }
   }
@@ -421,13 +479,7 @@ class _TagMentionBottomSheetState extends State<TagMentionBottomSheet> {
                           inputFormatters: [
                             _createNoSpaceFormatter(),
                           ],
-                          onChanged: (value) {
-                            // Only update the search notifier if we're not already updating from the notifier
-                            // This prevents circular updates
-                            if (!_isUpdatingFromNotifier) {
-                              widget.searchNotifier.value = value;
-                            }
-                          },
+                          onChanged: _onSearchFieldChanged,
                           onSubmitted: (value) {
                             // Called when keyboard done button is pressed
                             _onKeyboardDonePressed();

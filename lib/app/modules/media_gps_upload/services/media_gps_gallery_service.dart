@@ -21,32 +21,32 @@ const PermissionRequestOption kMediaGpsGalleryPermissionRequest =
   iosAccessLevel: IosAccessLevel.readWrite,
 );
 
-/// Cursor for oldest-first GPS paging (PhotoManager index 0 = newest).
+/// Cursor for newest-first GPS paging (PhotoManager index 0 = newest).
 class MediaGpsGalleryScanState {
   MediaGpsGalleryScanState({
     required this.commonAlbum,
     required this.commonTotal,
-    required this.commonCursorEnd,
+    required this.commonCursorStart,
     this.videoAlbum,
     this.videoTotal = 0,
-    this.videoCursorEnd = 0,
+    this.videoCursorStart = 0,
   });
 
   final AssetPathEntity? commonAlbum;
   final int commonTotal;
-  /// Next exclusive end index while scanning toward 0 (oldest → newer).
-  int commonCursorEnd;
+  /// Next start index while scanning toward [commonTotal] (newer → older).
+  int commonCursorStart;
 
   final AssetPathEntity? videoAlbum;
   final int videoTotal;
-  int videoCursorEnd;
+  int videoCursorStart;
 
   bool get hasMore {
     final commonMore =
-        commonAlbum != null && commonCursorEnd > 0;
+        commonAlbum != null && commonCursorStart < commonTotal;
     final videoMore = Platform.isAndroid &&
         videoAlbum != null &&
-        videoCursorEnd > 0;
+        videoCursorStart < videoTotal;
     return commonMore || videoMore;
   }
 }
@@ -152,16 +152,16 @@ class MediaGpsGalleryService {
     }
   }
 
-  static List<MediaGpsPickedAsset> sortOldestFirst(
+  static List<MediaGpsPickedAsset> sortNewestFirst(
     Iterable<MediaGpsPickedAsset> items,
   ) {
     final list = items.toList()
-      ..sort((a, b) => a.createTime.compareTo(b.createTime));
+      ..sort((a, b) => b.createTime.compareTo(a.createTime));
     return list;
   }
 
-  /// Open albums and place cursors at the oldest end (index = total).
-  static Future<MediaGpsGalleryScanState?> beginOldestFirstScan() async {
+  /// Open albums and place cursors at the newest end (index 0).
+  static Future<MediaGpsGalleryScanState?> beginNewestFirstScan() async {
     if (!await hasAuthorizedGalleryAccess()) return null;
 
     final commonPaths =
@@ -184,14 +184,14 @@ class MediaGpsGalleryService {
     return MediaGpsGalleryScanState(
       commonAlbum: commonAlbum,
       commonTotal: commonTotal,
-      commonCursorEnd: commonTotal,
+      commonCursorStart: 0,
       videoAlbum: videoAlbum,
       videoTotal: videoTotal,
-      videoCursorEnd: videoTotal,
+      videoCursorStart: 0,
     );
   }
 
-  /// Fill up to [pageSize] new GPS assets by scanning oldest → newer.
+  /// Fill up to [pageSize] new GPS assets by scanning newer → older.
   /// Skips ids already in [excludeIds]. Advances [state] cursors.
   static Future<List<MediaGpsPickedAsset>> loadNextGpsPage({
     required MediaGpsGalleryScanState state,
@@ -203,25 +203,25 @@ class MediaGpsGalleryService {
 
     Future<void> scanAlbum({
       required AssetPathEntity? album,
-      required int Function() getCursorEnd,
-      required void Function(int) setCursorEnd,
+      required int total,
+      required int Function() getCursorStart,
+      required void Function(int) setCursorStart,
     }) async {
       if (album == null) return;
       while (out.length < pageSize &&
-          getCursorEnd() > 0 &&
+          getCursorStart() < total &&
           positionsScanned < _maxPositionsPerPage) {
-        final end = getCursorEnd();
-        final start = math.max(0, end - 120);
+        final start = getCursorStart();
+        final end = math.min(total, start + 120);
         final entities = await album.getAssetListRange(start: start, end: end);
-        setCursorEnd(start);
+        setCursorStart(end);
         positionsScanned += entities.length;
         if (entities.isEmpty) continue;
 
-        // Range is newest→oldest within the window; check oldest first.
-        final ordered = entities.reversed.toList(growable: false);
+        // Range is already newest→oldest; keep that order for GPS checks.
         final found =
             await mapWithConcurrency<AssetEntity, MediaGpsPickedAsset?>(
-          ordered,
+          entities,
           _gpsCheckConcurrency,
           (e, _) => _gpsAssetOrNull(e),
         );
@@ -238,15 +238,17 @@ class MediaGpsGalleryService {
 
     await scanAlbum(
       album: state.commonAlbum,
-      getCursorEnd: () => state.commonCursorEnd,
-      setCursorEnd: (v) => state.commonCursorEnd = v,
+      total: state.commonTotal,
+      getCursorStart: () => state.commonCursorStart,
+      setCursorStart: (v) => state.commonCursorStart = v,
     );
 
     if (out.length < pageSize && Platform.isAndroid) {
       await scanAlbum(
         album: state.videoAlbum,
-        getCursorEnd: () => state.videoCursorEnd,
-        setCursorEnd: (v) => state.videoCursorEnd = v,
+        total: state.videoTotal,
+        getCursorStart: () => state.videoCursorStart,
+        setCursorStart: (v) => state.videoCursorStart = v,
       );
     }
 
@@ -254,7 +256,7 @@ class MediaGpsGalleryService {
       '[MediaGpsGalleryService] page +${out.length} GPS '
       '(scanned~$positionsScanned positions, hasMore=${state.hasMore})',
     );
-    return sortOldestFirst(out.values);
+    return sortNewestFirst(out.values);
   }
 
   /// True when the asset is already on-device (Android always; iOS skips iCloud-only).

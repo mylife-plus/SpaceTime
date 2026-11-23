@@ -485,6 +485,8 @@ class MemoryController extends GetxController {
         saveImagesToAppDirectory(
           imagePaths,
           forceBackgroundCopy: forceBackgroundCopy,
+          displayOptimize: true,
+          compressLogSource: 'AddMemory',
         ),
         saveVideosToAppDirectory(videoPaths),
       ]);
@@ -494,6 +496,8 @@ class MemoryController extends GetxController {
       relativeImages = await saveImagesToAppDirectory(
         imagePaths,
         forceBackgroundCopy: forceBackgroundCopy,
+        displayOptimize: true,
+        compressLogSource: 'AddMemory',
       );
       relativeVideos = const [];
     } else if (videoPaths.isNotEmpty) {
@@ -551,13 +555,15 @@ class MemoryController extends GetxController {
   /// When [preserveSourceIndex] is true, the result is 1:1 with [imagePaths]
   /// (failed copies are `''`) so bulk GPS import can slice by cluster.
   ///
-  /// [displayOptimize]: resize/recompress to ~2048px JPEG (Media GPS import).
-  /// Gallery originals on the phone are never modified.
+  /// [displayOptimize]: resize/recompress to ~2048px JPEG @ 80% quality
+  /// (new memory + Media GPS). Gallery originals on the phone are never modified.
+  /// [compressLogSource] labels `[ImageCompress]` logs (`AddMemory` / `MediaGps`).
   Future<List<String>> saveImagesToAppDirectory(
     List<String> imagePaths, {
     bool forceBackgroundCopy = false,
     bool preserveSourceIndex = false,
-    bool displayOptimize = false,
+    bool displayOptimize = true,
+    String compressLogSource = 'AddMemory',
   }) async {
     if (imagePaths.isEmpty) return [];
 
@@ -604,6 +610,7 @@ class MemoryController extends GetxController {
           imagesDirPath,
           appDir.path,
           displayOptimize: displayOptimize,
+          compressLogSource: compressLogSource,
         );
       }
       return _saveImagesToAppDirectorySequential(
@@ -611,6 +618,7 @@ class MemoryController extends GetxController {
         imagesDirPath,
         appDir.path,
         displayOptimize: displayOptimize,
+        compressLogSource: compressLogSource,
       );
     } catch (e) {
       debugPrint('Error creating images directory: $e');
@@ -625,18 +633,28 @@ class MemoryController extends GetxController {
     required String sourcePath,
     required String targetPath,
     required bool displayOptimize,
+    String compressLogSource = 'AddMemory',
   }) async {
     if (displayOptimize) {
       final ok = await MemoryImageDisplayOptimize.writeOptimizedJpeg(
         sourcePath: sourcePath,
         destPath: targetPath,
+        source: compressLogSource,
       );
       if (ok) return true;
-      debugPrint(
-        '[MemoryController] display optimize failed — falling back to copy',
+      print(
+        '[ImageCompress] [$compressLogSource] compress failed — '
+        'falling back to copy',
       );
     }
     await File(sourcePath).copy(targetPath).timeout(const Duration(seconds: 20));
+    if (displayOptimize) {
+      await MemoryImageDisplayOptimize.logCopyFallback(
+        sourcePath: sourcePath,
+        destPath: targetPath,
+        source: compressLogSource,
+      );
+    }
     return true;
   }
 
@@ -646,6 +664,7 @@ class MemoryController extends GetxController {
     String imagesDirPath,
     String appDocumentsPath, {
     bool displayOptimize = false,
+    String compressLogSource = 'AddMemory',
   }) async {
     final out = List<String>.filled(imagePaths.length, '');
     final imagesDir = Directory(imagesDirPath);
@@ -658,7 +677,9 @@ class MemoryController extends GetxController {
       try {
         final existing =
             await _relativeImagePathIfAlreadyStaged(imagePath, appDocumentsPath);
-        if (existing != null) {
+        // Skip only when we are not optimizing — otherwise camera/gallery
+        // paths already under memory_images would keep a full-size fallback.
+        if (existing != null && !displayOptimize) {
           out[idx] = existing;
         } else {
           final sourceFile = File(imagePath);
@@ -675,8 +696,11 @@ class MemoryController extends GetxController {
               sourcePath: imagePath,
               targetPath: targetPath,
               displayOptimize: displayOptimize,
+              compressLogSource: compressLogSource,
             );
             out[idx] = 'memory_images/$fileName';
+          } else if (existing != null) {
+            out[idx] = existing;
           }
         }
       } catch (e) {
@@ -693,6 +717,7 @@ class MemoryController extends GetxController {
     String imagesDirPath,
     String appDocumentsPath, {
     bool displayOptimize = false,
+    String compressLogSource = 'AddMemory',
   }) async {
     final savedImagePaths = <String>[];
     final imagesDir = Directory(imagesDirPath);
@@ -705,7 +730,9 @@ class MemoryController extends GetxController {
       try {
         final existing =
             await _relativeImagePathIfAlreadyStaged(imagePath, appDocumentsPath);
-        if (existing != null) {
+        // Same as indexed: always re-optimize when displayOptimize is on so
+        // camera captures (and save-after-stage) never keep a full-res copy.
+        if (existing != null && !displayOptimize) {
           savedImagePaths.add(existing);
           continue;
         }
@@ -726,9 +753,12 @@ class MemoryController extends GetxController {
             sourcePath: imagePath,
             targetPath: targetPath,
             displayOptimize: displayOptimize,
+            compressLogSource: compressLogSource,
           );
           savedImagePaths.add('memory_images/$fileName');
           debugPrint('Image saved to app directory: $fileName (relative path)');
+        } else if (existing != null) {
+          savedImagePaths.add(existing);
         }
       } catch (e) {
         debugPrint('Error saving image: $e');
@@ -749,6 +779,8 @@ class MemoryController extends GetxController {
     return saveImagesToAppDirectory(
       imagePaths,
       forceBackgroundCopy: forceBackgroundCopy,
+      displayOptimize: true,
+      compressLogSource: 'AddMemory',
     );
   }
 

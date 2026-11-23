@@ -40,7 +40,7 @@ class MediaGpsUploadController extends GetxController {
   final RxBool galleryScanning = false.obs;
   /// True while a scroll-triggered page is loading more GPS assets.
   final RxBool galleryLoadingMore = false.obs;
-  /// More oldest→newer GPS pages available from the library.
+  /// More newer→older GPS pages available from the library.
   final RxBool galleryHasMore = false.obs;
   final RxBool filesImporting = false.obs;
   /// True when OS grants only partial / “limited” library access (iOS + newer Android).
@@ -239,7 +239,7 @@ class MediaGpsUploadController extends GetxController {
     for (final a in filePicked) {
       byId[a.id] = a;
     }
-    galleryAssets.assignAll(MediaGpsGalleryService.sortOldestFirst(byId.values));
+    galleryAssets.assignAll(MediaGpsGalleryService.sortNewestFirst(byId.values));
   }
 
   /// Append a lazy-loaded page. Deactivates Select all if it was active —
@@ -251,7 +251,7 @@ class MediaGpsUploadController extends GetxController {
     for (final a in page) {
       byId.putIfAbsent(a.id, () => a);
     }
-    galleryAssets.assignAll(MediaGpsGalleryService.sortOldestFirst(byId.values));
+    galleryAssets.assignAll(MediaGpsGalleryService.sortNewestFirst(byId.values));
     if (hadSelectAll) {
       _selectAllWanted = false;
     }
@@ -280,7 +280,7 @@ class MediaGpsUploadController extends GetxController {
       MediaGpsGalleryScanState? state;
       List<MediaGpsPickedAsset> list = const [];
       for (var attempt = 0; attempt < 2; attempt++) {
-        state = await MediaGpsGalleryService.beginOldestFirstScan();
+        state = await MediaGpsGalleryService.beginNewestFirstScan();
         if (gen != _galleryLoadGen) return;
         if (state == null) {
           list = const [];
@@ -325,7 +325,7 @@ class MediaGpsUploadController extends GetxController {
     }
   }
 
-  /// Scroll near end → load next ~50 GPS assets (oldest → newer).
+  /// Scroll near end → load next ~50 GPS assets (newer → older).
   Future<void> loadMoreGalleryIfNeeded() async {
     if (galleryLoading.value ||
         galleryLoadingMore.value ||
@@ -618,7 +618,7 @@ class MediaGpsUploadController extends GetxController {
       byId[a.id] = a;
       if (a.hasGps) existingMetaKeys.add(_fileContentMetaKey(a));
     }
-    galleryAssets.assignAll(MediaGpsGalleryService.sortOldestFirst(byId.values));
+    galleryAssets.assignAll(MediaGpsGalleryService.sortNewestFirst(byId.values));
     var limitHit = false;
     for (final a in incoming) {
       if (!byId.containsKey(a.id)) continue; // skipped as duplicate
@@ -1354,11 +1354,13 @@ class MediaGpsUploadController extends GetxController {
               preserveSourceIndex: true,
               // ~2048px JPEG — faster fullscreen later; gallery originals untouched.
               displayOptimize: true,
+              compressLogSource: 'MediaGps',
             ).timeout(
-              Duration(seconds: 20 + flatImages.length * 8),
+              // Allow ~25s/image for compress + copy (matches ImageCompress timeout).
+              Duration(seconds: 30 + flatImages.length * 25),
               onTimeout: () {
-                debugPrint(
-                  '[MediaGpsUpload] image copy timed out after '
+                print(
+                  '[ImageCompress] [MediaGps] batch timed out after '
                   '${flatImages.length} files',
                 );
                 return List<String>.filled(flatImages.length, '');
