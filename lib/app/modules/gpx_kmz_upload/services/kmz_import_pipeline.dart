@@ -84,6 +84,15 @@ class KmzImportPipeline {
     return pts;
   }
 
+  /// GPX/KMZ without any point timestamps cannot be clustered or dated.
+  static void _requireSourceTimestamps(List<KmzTrackPoint> pts) {
+    if (pts.isEmpty) return;
+    final hasAny = pts.any((p) => p.hasSourceTimestamp && p.when != null);
+    if (!hasAny) {
+      throw InvalidTrackFileException('no_timestamps');
+    }
+  }
+
   static Duration durationForTimeKey(String key) {
     switch (key) {
       case 'gpx_dd_time_1m':
@@ -171,6 +180,7 @@ class KmzImportPipeline {
                 .toList();
       }
       pts = _applyTrackPointTimeRules(pts, structuredRules);
+      _requireSourceTimestamps(pts);
       final normalized = normalizeTimes(
         pts,
         baseUtc: baseUtc,
@@ -192,6 +202,7 @@ class KmzImportPipeline {
                 .toList();
       }
       pts = _applyTrackPointTimeRules(pts, structuredRules);
+      _requireSourceTimestamps(pts);
       final normalized = normalizeTimes(
         pts,
         baseUtc: baseUtc,
@@ -233,6 +244,7 @@ class KmzImportPipeline {
                 .toList();
       }
       pts = _applyTrackPointTimeRules(pts, structuredRules);
+      _requireSourceTimestamps(pts);
       final normalized = normalizeTimes(
         pts,
         baseUtc: baseUtc,
@@ -268,6 +280,7 @@ class KmzImportPipeline {
       }
     }
     pts = _applyTrackPointTimeRules(pts, structuredRules);
+    _requireSourceTimestamps(pts);
     final normalized = normalizeTimes(pts, baseUtc: baseUtc);
     _debugLogKmzFileDataSummary(
       zipEntryNames: zipNames,

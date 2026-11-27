@@ -225,12 +225,7 @@ class GpxKmzUploadController extends GetxController {
     } else if (f.name.isNotEmpty) {
       filePathController.text = f.name;
     }
-    try {
-      await runPreview();
-    } on InvalidTrackFileException {
-      clearImportedFileAndResetView();
-      _showInvalidTrackFileSnackbar();
-    }
+    await runPreview();
   }
 
   static bool _isSupportedTrackFileName(String name) {
@@ -244,6 +239,24 @@ class GpxKmzUploadController extends GetxController {
       backgroundColor: Colors.orange,
       colorText: Colors.white,
     );
+  }
+
+  void _showMissingTimestampsSnackbar() {
+    showTrSnackbar(
+      'gpx_snackbar_missing_timestamps',
+      backgroundColor: Colors.red.shade700,
+      colorText: Colors.white,
+      duration: const Duration(seconds: 5),
+    );
+  }
+
+  void _handleInvalidTrackFile(InvalidTrackFileException e) {
+    clearImportedFileAndResetView();
+    if (e.reason == 'no_timestamps') {
+      _showMissingTimestampsSnackbar();
+    } else {
+      _showInvalidTrackFileSnackbar();
+    }
   }
 
   Future<void> runPreview() async {
@@ -301,9 +314,8 @@ class GpxKmzUploadController extends GetxController {
 
       if (gen != _previewGeneration) return;
       _applyClusterStatsFromCache(gen);
-    } on InvalidTrackFileException {
-      _applyEmptyStats();
-      rethrow;
+    } on InvalidTrackFileException catch (e) {
+      _handleInvalidTrackFile(e);
     } catch (e, st) {
       debugPrint('[GpxKmzUpload] preview error: $e\n$st');
       showTrSnackbar(

@@ -1260,6 +1260,7 @@
   "map_location_status_ready": "Listo",
   "map_location_status_permission_granted_getting_location": "Permiso concedido, obteniendo ubicación…",
   "gpx_snackbar_invalid_track_file": "Elija un archivo GPX o KMZ válido.",
+  "gpx_snackbar_missing_timestamps": "Archivo no válido@@@Este archivo GPX/KMZ no tiene marcas de tiempo y no se puede importar.",
   "text_spacetime": "SpaceTime",
   "text_spacetime_2": "SpaceTime",
   "text_close": "Cerrar",

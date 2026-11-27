@@ -1279,5 +1279,6 @@
   "map_location_status_location_found": "Location found",
   "map_location_status_ready": "Ready",
   "map_location_status_permission_granted_getting_location": "Permission granted, getting location...",
-  "gpx_snackbar_invalid_track_file": "Please choose a valid GPX or KMZ file."
+  "gpx_snackbar_invalid_track_file": "Please choose a valid GPX or KMZ file.",
+  "gpx_snackbar_missing_timestamps": "Invalid file@@@This GPX/KMZ has no timestamps and cannot be imported."
 }
