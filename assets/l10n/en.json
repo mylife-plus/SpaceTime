@@ -26,6 +26,8 @@
   "backup_share_subject": "SpaceTime app data backup",
   "backup_snackbar_erase_failed": "Error@@@Failed to erase memories: $1",
   "backup_snackbar_erase_success": "Done@@@All memories erased",
+  "backup_snackbar_saved_download_folder": "Saved in download folder",
+  "backup_snackbar_saved_documents_folder": "Saved in Documents folder",
   "backup_snackbar_file_missing": "App data backup file missing",
   "backup_snackbar_share_error": "Share failed@@@$1",
   "backup_snackbar_share_missing_file": "Share failed@@@This app data backup file is no longer available.",

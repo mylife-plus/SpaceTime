@@ -26,6 +26,8 @@
   "backup_share_subject": "Sauvegarde des données SpaceTime",
   "backup_snackbar_erase_failed": "Erreur@@@Impossible d’effacer les souvenirs : $1",
   "backup_snackbar_erase_success": "Terminé@@@Tous les souvenirs ont été effacés",
+  "backup_snackbar_saved_download_folder": "Enregistré dans le dossier Téléchargements",
+  "backup_snackbar_saved_documents_folder": "Enregistré dans le dossier Documents",
   "backup_snackbar_file_missing": "Fichier de sauvegarde des données de l’app manquant",
   "backup_snackbar_share_error": "Échec du partage@@@$1",
   "backup_snackbar_share_missing_file": "Échec du partage@@@Ce fichier de sauvegarde des données de l’app n’est plus disponible.",

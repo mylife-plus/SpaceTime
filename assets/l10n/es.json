@@ -26,6 +26,8 @@
   "backup_share_subject": "Respaldo de datos SpaceTime",
   "backup_snackbar_erase_failed": "Error@@@No se pudieron borrar los recuerdos: $1",
   "backup_snackbar_erase_success": "Hecho@@@Se borraron todos los recuerdos",
+  "backup_snackbar_saved_download_folder": "Guardado en la carpeta Descargas",
+  "backup_snackbar_saved_documents_folder": "Guardado en la carpeta Documentos",
   "backup_snackbar_file_missing": "Falta el archivo de respaldo de datos de la app",
   "backup_snackbar_share_error": "Error al compartir@@@$1",
   "backup_snackbar_share_missing_file": "Error al compartir@@@Este archivo de respaldo de datos de la app ya no está disponible.",

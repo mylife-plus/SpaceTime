@@ -26,6 +26,8 @@
   "backup_share_subject": "SpaceTime App-Daten-Backup",
   "backup_snackbar_erase_failed": "Fehler@@@Erinnerungen konnten nicht gelöscht werden: $1",
   "backup_snackbar_erase_success": "Fertig@@@Alle Erinnerungen wurden gelöscht",
+  "backup_snackbar_saved_download_folder": "Im Download-Ordner gespeichert",
+  "backup_snackbar_saved_documents_folder": "Im Dokumente-Ordner gespeichert",
   "backup_snackbar_file_missing": "App-Daten-Backup-Datei fehlt",
   "backup_snackbar_share_error": "Teilen fehlgeschlagen@@@$1",
   "backup_snackbar_share_missing_file": "Teilen fehlgeschlagen@@@Diese App-Daten-Backup-Datei ist nicht mehr verfügbar.",

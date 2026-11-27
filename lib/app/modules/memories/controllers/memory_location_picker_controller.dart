@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -257,6 +258,11 @@ class MemoryLocationPickerController extends GetxController {
           .replaceAll('{LOCAL_SERVER_URL}', serverUrlValue)
           .replaceAll('{LOCAL_TILE_URL}', tileUrl);
 
+      // Same as main map: force local fonts/sprites so place labels render
+      // offline (Android especially fails when glyphs stay on mapbox:// CDN).
+      modifiedStyleJson =
+          _localizeSpriteAndGlyphs(modifiedStyleJson, serverUrlValue);
+
       debugPrint('[MemoryLocationPicker] 📡 Replaced {LOCAL_SERVER_URL} with: $serverUrlValue');
       debugPrint('[MemoryLocationPicker] 📡 Replaced {LOCAL_TILE_URL} with: $tileUrl');
       debugPrint('[MemoryLocationPicker] ✅ Style JSON configured with local MBTiles server');
@@ -282,8 +288,8 @@ class MemoryLocationPickerController extends GetxController {
     }
   },
   "projection": { "type": "globe" },
-  "sprite": "",
-  "glyphs": "",
+  "sprite": "$serverUrlValue/sprites/custom-sprite",
+  "glyphs": "$serverUrlValue/fonts/{fontstack}/{range}.pbf",
   "layers": [
     {"id": "background", "type": "background", "paint": {"background-color": "hsl(47, 26%, 88%)"}},
     {"id": "water", "type": "fill", "source": "openmaptiles", "source-layer": "water", "filter": ["==", "\$type", "Polygon"], "paint": {"fill-color": "hsl(205, 56%, 73%)"}},
@@ -291,6 +297,22 @@ class MemoryLocationPickerController extends GetxController {
   ]
 }
 ''';
+    }
+  }
+
+  /// Point sprite/glyphs at the local MBTiles server (not Mapbox CDN).
+  String _localizeSpriteAndGlyphs(String styleJson, String serverUrl) {
+    try {
+      final decoded = jsonDecode(styleJson);
+      if (decoded is! Map<String, dynamic>) return styleJson;
+      decoded['sprite'] = '$serverUrl/sprites/custom-sprite';
+      decoded['glyphs'] = '$serverUrl/fonts/{fontstack}/{range}.pbf';
+      return jsonEncode(decoded);
+    } catch (e) {
+      debugPrint(
+        '[MemoryLocationPicker] ⚠️ Could not localize sprite/glyphs: $e',
+      );
+      return styleJson;
     }
   }
 

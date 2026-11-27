@@ -351,6 +351,8 @@ class MemoryLocationPickerControllerWithRadius extends GetxController {
       var modifiedStyleJson = styleJsonString
           .replaceAll('{LOCAL_SERVER_URL}', serverUrlValue)
           .replaceAll('{LOCAL_TILE_URL}', tileUrl);
+      modifiedStyleJson =
+          _localizeSpriteAndGlyphs(modifiedStyleJson, serverUrlValue);
       debugPrint('[loadStyleJsonFromAssets] Returning Tiles Json...');
 
       _localizedStyleCache[cacheKey] = modifiedStyleJson;
@@ -373,8 +375,8 @@ class MemoryLocationPickerControllerWithRadius extends GetxController {
     }
   },
   "projection": { "type": "globe" },
-  "sprite": "",
-  "glyphs": "",
+  "sprite": "$serverUrlValue/sprites/custom-sprite",
+  "glyphs": "$serverUrlValue/fonts/{fontstack}/{range}.pbf",
   "layers": [
     {
       "id": "background",
@@ -399,6 +401,22 @@ class MemoryLocationPickerControllerWithRadius extends GetxController {
   ]
 }
 ''';
+    }
+  }
+
+  /// Point sprite/glyphs at the local MBTiles server (not Mapbox CDN).
+  String _localizeSpriteAndGlyphs(String styleJson, String serverUrl) {
+    try {
+      final decoded = jsonDecode(styleJson);
+      if (decoded is! Map<String, dynamic>) return styleJson;
+      decoded['sprite'] = '$serverUrl/sprites/custom-sprite';
+      decoded['glyphs'] = '$serverUrl/fonts/{fontstack}/{range}.pbf';
+      return jsonEncode(decoded);
+    } catch (e) {
+      debugPrint(
+        '[MemoryLocationPickerWithRadius] ⚠️ Could not localize sprite/glyphs: $e',
+      );
+      return styleJson;
     }
   }
 

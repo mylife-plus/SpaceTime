@@ -1218,7 +1218,7 @@ class _MemoryCardState extends State<MemoryCard> {
             if (widget.date.isNotEmpty)
               Container(
                 width: double.infinity,
-                height: 36,
+                constraints: const BoxConstraints(minHeight: 48),
                 decoration: BoxDecoration(
                   color:
                       controller.darkMode.value
@@ -1280,40 +1280,26 @@ class _MemoryCardState extends State<MemoryCard> {
                       ],
                     ),
 
-                    // 3-dots menu icon with proper theming
-                    Row(
-                      children: [
-                        // const SizedBox(width: 3),
-                        Text(
-                          ' ${widget.time.substring(3)}',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color:
-                                controller.darkMode.value
-                                    ? Colors.white.withAlpha(0)
-                                    : controller.currentMainColor.withAlpha(0),
-                          ),
-                        ),
-                        // ],
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: GestureDetector(
-                            onTap: _handleLongPress,
-                            child: Padding(
-                              padding: const EdgeInsets.all(8.0),
-                              child: Icon(
-                                Icons.edit_outlined,
-                                color:
-                                    controller.darkMode.value
-                                        ? Colors.white.withOpacity(0.6)
-                                        : controller.currentEditIconColor,
-                                size: 20,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                    // Edit — 48×48 hit target (was ~36px and hard to tap).
+                    IconButton(
+                      onPressed: _handleLongPress,
+                      tooltip: 'Edit',
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.padded,
+                      ),
+                      icon: Icon(
+                        Icons.edit_outlined,
+                        color:
+                            controller.darkMode.value
+                                ? Colors.white.withOpacity(0.6)
+                                : controller.currentEditIconColor,
+                        size: 22,
+                      ),
                     ),
                   ],
                 ),
