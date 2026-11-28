@@ -1,6 +1,10 @@
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'dart:io' show File, Platform;
+
+import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:path/path.dart' as p;
+import 'package:share_plus/share_plus.dart';
 import 'package:spacetime/app/config/app_fonts.dart';
 import 'package:spacetime/app/l10n/l10n_loader.dart';
 import 'package:spacetime/app/modules/ui/controllers/ui_controller.dart';
@@ -83,12 +87,20 @@ class DataController extends GetxController {
         );
         return;
       }
-      // Android Downloads vs iOS/app Documents — match where the zip actually landed.
-      final snackKey = res.messageKey == 'backup_ok_export_downloads'
-          ? 'backup_snackbar_saved_download_folder'
-          : 'backup_snackbar_saved_documents_folder';
+
+      // iOS: share sheet only (no “saved in Documents” snackbar).
+      // Android: snackbar that it landed in Downloads — no share sheet.
+      if (!kIsWeb && Platform.isIOS) {
+        final path = res.filePath;
+        if (path != null && path.isNotEmpty) {
+          await Future<void>.delayed(Duration.zero);
+          await _showIosBackupShareSheet(path);
+        }
+        return;
+      }
+
       showTrSnackbar(
-        snackKey,
+        'backup_snackbar_saved_download_folder',
         backgroundColor: Colors.green.shade700,
         colorText: Colors.white,
         duration: const Duration(seconds: 4),
@@ -104,6 +116,148 @@ class DataController extends GetxController {
       );
     } finally {
       isBusy.value = false;
+    }
+  }
+
+  /// iOS-only: ready sheet → system share (Files / AirDrop / Mail / …).
+  Future<void> _showIosBackupShareSheet(String path) async {
+    final file = File(path);
+    if (!await file.exists()) {
+      showTrSnackbar(
+        'backup_snackbar_file_missing',
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
+      return;
+    }
+
+    await Get.bottomSheet<void>(
+      Obx(() {
+        final ui = Get.find<UiController>();
+        final _ = ui.selectedLanguage.value;
+        final isDark = ui.darkMode.value;
+        final sheetBg = isDark ? Colors.grey.shade800 : Colors.white;
+        final accent = ui.currentMainColor;
+        final closeAccent = isDark ? accent : (ui.primaryColor ?? accent);
+        final titleColor = isDark ? Colors.white : Colors.black87;
+        final bodyColor = isDark ? Colors.white70 : Colors.black54;
+
+        return Material(
+          color: sheetBg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
+          child: SafeArea(
+            bottom: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'backup_sheet_title_ready'.tr,
+                    style: AppFonts.bold(18, color: titleColor),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'backup_sheet_share_hint'.tr,
+                    style: AppFonts.medium(14, color: bodyColor),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 20),
+                  Builder(
+                    builder: (btnContext) {
+                      return FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: accent,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        onPressed: () {
+                          Rect? shareOrigin;
+                          final box =
+                              btnContext.findRenderObject() as RenderBox?;
+                          if (box != null && box.hasSize) {
+                            shareOrigin =
+                                box.localToGlobal(Offset.zero) & box.size;
+                          }
+                          final zipPath = path;
+                          Get.back<void>();
+                          Future<void>(() async {
+                            await _invokeShareBackup(zipPath, shareOrigin);
+                          });
+                        },
+                        icon: const Icon(Icons.share),
+                        label: Text(
+                          'backup_sheet_share_button'.tr,
+                          style: AppFonts.medium(16, color: Colors.white),
+                        ),
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () => Get.back<void>(),
+                    style: TextButton.styleFrom(foregroundColor: closeAccent),
+                    child: Text(
+                      'text_close'.tr,
+                      style: AppFonts.medium(16, color: closeAccent),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      }),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+      ),
+    );
+  }
+
+  Future<void> _invokeShareBackup(String zipPath, Rect? shareOrigin) async {
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    final file = File(zipPath);
+    if (!await file.exists()) {
+      showTrSnackbar(
+        'backup_snackbar_share_missing_file',
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
+      return;
+    }
+
+    final origin = (shareOrigin != null &&
+            shareOrigin.width >= 1 &&
+            shareOrigin.height >= 1)
+        ? shareOrigin
+        : const Rect.fromLTWH(0, 0, 1, 1);
+
+    try {
+      await Share.shareXFiles(
+        [
+          XFile(
+            zipPath,
+            name: p.basename(zipPath),
+            mimeType: 'application/zip',
+          ),
+        ],
+        subject: 'backup_share_subject'.tr,
+        sharePositionOrigin: origin,
+      );
+    } catch (e, st) {
+      debugPrint('[DataController] Share backup: $e\n$st');
+      showTrSnackbar(
+        'backup_snackbar_share_error',
+        args: ['$e'],
+        snackPosition: SnackPosition.BOTTOM,
+        backgroundColor: Colors.red.shade700,
+        colorText: Colors.white,
+      );
     }
   }
 
