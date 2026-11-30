@@ -81,7 +81,26 @@ class _MemoryViewState extends State<MemoryView> with WidgetsBindingObserver {
           .map((m) => m['path'] as String)
           .toList();
 
+  /// Gallery dedupe rows for New Memory create/edit.
+  ///
+  /// Images: original capture time + gallery asset id (unchanged).
+  /// Videos: memory selected date/time, no asset id — so Media GPS does not
+  /// false-dupe the same gallery video after a New Memory save.
   List<ImportedGalleryAssetRecord> get _galleryAssetRecordsForSave {
+    final memoryController = Get.find<MemoryController>();
+    final selectedDate = memoryController.selectedDate.value;
+    final selectedTime = memoryController.selectedTime.value;
+    DateTime? memoryDateTime;
+    if (selectedDate != null && selectedTime != null) {
+      memoryDateTime = DateTime(
+        selectedDate.year,
+        selectedDate.month,
+        selectedDate.day,
+        selectedTime.hour,
+        selectedTime.minute,
+      );
+    }
+
     final out = <ImportedGalleryAssetRecord>[];
     final seenIds = <String>{};
     final seenTimeKinds = <String>{};
@@ -89,12 +108,23 @@ class _MemoryViewState extends State<MemoryView> with WidgetsBindingObserver {
       final type = m['type'] as String?;
       if (type != 'image' && type != 'video') continue;
       final mediaKind = type!;
-      final id = m['galleryAssetId'] as String?;
-      final rawTime = m['galleryMediaCreatedAt'] as String?;
+      final isVideo = mediaKind == 'video';
+
+      String? id;
       DateTime? createdAt;
-      if (rawTime != null && rawTime.isNotEmpty) {
-        createdAt = DateTime.tryParse(rawTime)?.toUtc();
+      if (isVideo) {
+        // Inherit New Memory date/time; never register gallery asset id.
+        if (memoryDateTime == null) continue;
+        createdAt = memoryDateTime.toUtc();
+        id = null;
+      } else {
+        id = m['galleryAssetId'] as String?;
+        final rawTime = m['galleryMediaCreatedAt'] as String?;
+        if (rawTime != null && rawTime.isNotEmpty) {
+          createdAt = DateTime.tryParse(rawTime)?.toUtc();
+        }
       }
+
       if ((id == null || id.isEmpty) && createdAt == null) continue;
       final timeKindKey =
           createdAt != null
